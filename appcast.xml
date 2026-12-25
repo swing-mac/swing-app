@@ -2,12 +2,12 @@
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel>
   <title>Swing</title>
   <item>
-    <title>Swing 1.0.0</title>
-    <pubDate>Fri, 25 Dec 2026 03:22:06 +0000</pubDate>
-    <sparkle:version>5</sparkle:version>
-    <sparkle:shortVersionString>1.0.0</sparkle:shortVersionString>
+    <title>Swing 1.0.1</title>
+    <pubDate>Fri, 25 Dec 2026 03:28:48 +0000</pubDate>
+    <sparkle:version>6</sparkle:version>
+    <sparkle:shortVersionString>1.0.1</sparkle:shortVersionString>
     <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
     <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-    <enclosure url="https://swing-mac.github.io/swing-app/Swing-1.0.0.zip" type="application/octet-stream" length="9259157" sparkle:edSignature="cyfPcsbW/yVAFQvlYuNLoqBGs5FF13WrTREP7ytmYQZ7rpLXrGyU7rUcYC2FbYN86gHkw+vd4GkZSC6AYAYKBw==" />
+    <enclosure url="https://swing-mac.github.io/swing-app/Swing-1.0.1.zip" type="application/octet-stream" length="9259284" sparkle:edSignature="e5WAqYsUXBgFmEKQF2jIkXTdF2wtiYJT0ld1fSGeLo+kpkjCNESeka7uoLuatxT60M0jfwHQQfqTmzb/iWeZCw==" />
   </item>
 </channel></rss>
