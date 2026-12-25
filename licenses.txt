@@ -1,0 +1,10 @@
+Swing uses these works by others.
+
+whisper.cpp and ggml - Copyright (c) The ggml authors - MIT License - https://github.com/ggml-org/whisper.cpp
+Whisper large-v3-turbo - Copyright (c) OpenAI - MIT License - https://github.com/openai/whisper
+Whisper-Hindi2Hinglish models - Oriserve - Apache License 2.0 - https://huggingface.co/Oriserve
+  Changed for Swing: converted to ggml, quantised, and one of them blended with Whisper large-v3-turbo.
+Speaker model (ResNet34, trained on VoxCeleb) - WeSpeaker - Creative Commons Attribution 4.0 - https://github.com/wenet-e2e/wespeaker
+Sparkle - Copyright (c) the Sparkle Project - MIT License - https://sparkle-project.org
+
+Swing is not made by or connected with Anthropic, OpenAI or Apple.

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swing for Mac</title>
+<meta name="description" content="Say it in Hindi, English or both. Swing does it on your Mac.">
+<link rel="icon" href="icon.png">
+<style>
+:root{--ink:#1d1d1f;--soft:#5f5f66;--card:#f1f1f3;--line:#dcdce0;--bg:#fbfbfc;--pen:#cf4634;--glow:#ffd9d2}
+@media(prefers-color-scheme:dark){:root{--ink:#f4f4f6;--soft:#a5a5ad;--card:#1f1f22;--line:#34343a;--bg:#121214;--pen:#d34c3a;--glow:#4a2420}}
+*{box-sizing:border-box;margin:0}
+body{font:17px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Rounded","Segoe UI",sans-serif;color:var(--ink);background:radial-gradient(60rem 26rem at 50% -8rem,var(--glow),transparent) no-repeat var(--bg)}
+main{max-width:680px;margin:auto;padding:72px 20px 64px}
+header{text-align:center}
+header img{width:128px;height:128px}
+h1{font-size:44px;letter-spacing:-.02em;line-height:1.1;margin:16px 0 10px;text-wrap:balance}
+h2{font-size:24px;letter-spacing:-.01em;margin:56px 0 16px}
+header p{color:var(--soft);font-size:19px}
+.get{display:inline-block;margin:28px 0 12px;padding:14px 30px;border-radius:999px;background:var(--pen);color:#fff;font-weight:600;font-size:18px;text-decoration:none}
+.get:hover{filter:brightness(1.07)}
+a{color:var(--pen)}.get{color:#fff}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--pen);outline-offset:3px}
+.small{font-size:15px;color:var(--soft)}
+ol{list-style:none;padding:0;counter-reset:n}
+ol li{counter-increment:n;position:relative;padding:0 0 22px 48px}
+ol li::before{content:counter(n);position:absolute;left:0;top:-2px;width:32px;height:32px;border-radius:50%;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;font-weight:600;font-size:15px}
+li p{color:var(--soft)}
+.line{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 10px 10px 16px;margin-top:12px}
+code{font:14px/1.5 ui-monospace,Menlo,monospace;overflow-x:auto;white-space:nowrap;flex:1;min-width:0}
+button{font:inherit;font-size:15px;border:0;border-radius:10px;padding:8px 14px;background:var(--pen);color:#fff;cursor:pointer}
+details{border-top:1px solid var(--line);padding:14px 0}
+details:last-of-type{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;font-weight:600}
+details p{color:var(--soft);margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <img src="icon.png" alt="Swing: a small creature in a glass marble">
+  <h1>Bolo, aur ho jaata hai.</h1>
+  <p>Say it in Hindi, English or both. Swing does it on your Mac.</p>
+  <a class="get" href="Swing.dmg">Download Swing</a>
+  <p class="small">Version 1.0.0. For Macs with an Apple chip (M1 or newer) and macOS 14 or newer.</p>
+</header>
+
+<h2>Install it</h2>
+<ol>
+  <li><strong>Drag Swing into Applications.</strong><p>Open the file you downloaded, then drag Swing onto the Applications folder.</p></li>
+  <li><strong>Open Swing. Your Mac will stop it the first time.</strong><p>Click Done. This happens because Swing is not registered with Apple, so Apple has not checked it. Go on only if you trust the person who sent you here.</p></li>
+  <li><strong>Allow it once.</strong><p>Open System Settings, choose Privacy &amp; Security, scroll down and click Open Anyway next to Swing. You won’t be asked again, also not after updates.</p></li>
+</ol>
+<p><strong>Or paste one line instead.</strong> <span class="small">Open the Terminal app, paste this and press Return. It installs and opens Swing without the steps above.</span></p>
+<div class="line"><code id="line">curl -fsSL https://swing-mac.github.io/swing-app/install.sh | zsh</code><button id="copy" type="button">Copy</button></div>
+
+<h2>Set it up</h2>
+<ol>
+  <li><strong>Get the Claude app and sign in.</strong><p>Swing thinks with your own Claude account. You need a paid Claude plan, and Swing’s use counts towards its limits. Get the app from <a href="https://claude.ai/download">claude.ai/download</a> and open its Code tab once.</p></li>
+  <li><strong>Let Swing download its voice.</strong><p>About 680 MB, once. If the internet drops, it goes on from where it stopped.</p></li>
+  <li><strong>Allow three things when Swing asks.</strong><p>Microphone to hear you, Accessibility to click and type for you, and Screen Recording to see what is on screen.</p></li>
+  <li><strong>Press Control twice and speak.</strong><p>Try “open Calculator” or “volume thoda kam karo”. Esc stops everything.</p></li>
+</ol>
+
+<h2>Good to know</h2>
+<details><summary>How do updates work?</summary><p>Swing looks for a new version by itself and offers to install it. Your permissions and everything you taught it stay.</p></details>
+<details><summary>What leaves my Mac?</summary><p>Your voice is turned into text on your Mac and is not sent anywhere. For tasks that need thinking, the text of your request and pictures of your screen go to Anthropic through your own Claude account. The makers of Swing cannot see any of it. This version sends them nothing at all.</p></details>
+<details><summary>Does it ask before it acts?</summary><p>Mostly not. It does what you say, straight away. Press Esc to stop it at any time.</p></details>
+<details><summary>How do I remove it?</summary><p>Move Swing from Applications to the Bin. To remove its voice and memory too, delete the Swing folder in Library, Application Support.</p></details>
+<p class="small" style="margin-top:32px">Swing is an independent project and is not made by Anthropic or Apple. <a href="https://swing-mac.github.io/swing-app/licenses.txt">Licences</a></p>
+</main>
+<script>
+document.getElementById('copy').addEventListener('click',async e=>{
+  const b=e.currentTarget,t=document.getElementById('line').textContent
+  try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch{getSelection().selectAllChildren(document.getElementById('line'));b.textContent='Press ⌘C'}
+  setTimeout(()=>b.textContent='Copy',2000)
+})
+</script>
+</body>
+</html>
