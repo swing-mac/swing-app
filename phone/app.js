@@ -1,6 +1,6 @@
 // Swing on the phone. It talks to its owner's Mac over a relay that sees only sealed bytes.
-// The Mac trusts nothing this page says by itself: a session needs the passkey (face), the PIN and, once a day, the
-// password, all checked on the Mac; every approval carries its own passkey signature over that one request.
+// The Mac trusts nothing this page says by itself: a session opens only with the passkey, which the phone unlocks with its
+// owner's face, checked on the Mac; every approval carries its own passkey signature over that one request.
 "use strict";
 (() => {
 // One relay, the same one the Mac uses, so that the two always meet.
@@ -87,7 +87,7 @@ async function send(message) {
   return S.wire.publish(S.topic + "/up", await seal(message));
 }
 
-function show(view) { for (const s of document.querySelectorAll("main > section")) s.hidden = s.id !== "v-" + view; S.view = view; }
+function show(view) { for (const s of document.querySelectorAll("main > section")) s.hidden = s.id !== "v-" + view; S.view = view; document.body.classList.toggle("main", view === "main"); if (view === "main") fitPage(); }
 const standalone = () => window.navigator.standalone === true || matchMedia("(display-mode: standalone)").matches || location.hostname === "localhost";
 
 // The owner's face: the passkey signs these exact words, and the phone checks face or passcode before it does.
@@ -159,59 +159,55 @@ async function pair() {
     if (Date.now() - began > 75000) { clearInterval(calling); wire.close(); $("pair-go").disabled = false; $("pair-note").textContent = "Your Mac did not answer. On the Mac, press Cancel and Pair a phone to get a new code, then type the new code here."; return; } wire.publish(topic + "/up", enc.encode(JSON.stringify({ v: 2, promise }))); }, 2000);
 }
 
-// Setting the lock: a passkey that only this phone holds, a PIN and a password. The Mac keeps what it needs to check them.
+// Setting the lock: a passkey that only this phone holds. The Mac keeps its public half to check every signature.
 async function setup() {
-  const pin = $("set-pin").value, word = $("set-word").value, note = $("setup-note");
-  if (!/^\d{4}$/.test(pin)) { note.textContent = "The PIN is 4 digits."; return; }
-  if (word.length < 6) { note.textContent = "The password needs 6 or more characters."; return; }
-  if (word !== $("set-word2").value) { note.textContent = "The two passwords differ."; return; }
+  const note = $("setup-note");
   $("setup-go").disabled = true; note.textContent = "";
   try {
-    const made = await withFace(() => navigator.credentials.create({ publicKey: {
-      challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { name: "Swing", id: location.hostname },
-      user: { id: crypto.getRandomValues(new Uint8Array(16)), name: "Swing owner", displayName: "Swing owner" },
-      pubKeyCredParams: [{ type: "public-key", alg: -7 }],
-      authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "preferred" }, timeout: 120000 } }));
-    const publicKey = made.response.getPublicKey();
-    if (!publicKey || made.response.getPublicKeyAlgorithm() !== -7) throw new Error("This phone gave no usable passkey.");
-    await store.set("passkeyID", web(made.rawId));
+    // One passkey for one pairing: pressed again because an answer was lost, the same passkey is sent again, never a second
+    // one, so that the phone and the Mac always mean the same key.
+    let id = await store.get("passkeyID"), key = await store.get("passkeyKey");
+    if (!id || !key) {
+      const made = await withFace(() => navigator.credentials.create({ publicKey: {
+        challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { name: "Swing", id: location.hostname },
+        user: { id: crypto.getRandomValues(new Uint8Array(16)), name: "Swing owner", displayName: "Swing owner" },
+        pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+        authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "preferred" }, timeout: 120000 } }));
+      const publicKey = made.response.getPublicKey();
+      if (!publicKey || made.response.getPublicKeyAlgorithm() !== -7) throw new Error("This phone gave no usable passkey.");
+      id = web(made.rawId); key = web(publicKey);
+      await store.set("passkeyID", id); await store.set("passkeyKey", key);
+    }
     S.unlocking = true;
-    if (!await send({ type: "setup", passkey: web(publicKey), passkeyID: web(made.rawId), pin, word })) throw new Error("The line to the Mac is closed. Try again in a moment.");
-    $("set-pin").value = $("set-word").value = $("set-word2").value = "";
+    if (!await send({ type: "setup", passkey: key, passkeyID: id })) throw new Error("The line to the Mac is closed. Try again in a moment.");
     note.textContent = "Waiting for the Mac";
-  } catch (e) { note.textContent = e.name === "NotAllowedError" ? "Face ID was cancelled. Try again." : String(e.message || e); $("setup-go").disabled = false; }
+  } catch (e) { note.textContent = e.name === "NotAllowedError" ? "Face ID was cancelled. Try again." : String(e.message || e); }
+  $("setup-go").disabled = false;
 }
 
 async function unlock() {
-  const note = $("lock-note"), pin = $("pin").value;
-  if (!/^\d{4}$/.test(pin)) { note.textContent = "The PIN is 4 digits."; return; }
+  const note = $("lock-note");
   if (!S.ask) { note.textContent = "Your Mac has not answered yet. It may be asleep or offline."; send({ type: "hello" }); return; }
+  if (!await store.get("passkeyID")) { show("setup"); return; }
   $("unlock-go").disabled = true; note.textContent = "";
   try {
-    const message = { type: "unlock", pin, face: await face("unlock|" + S.ask) };
-    if (!$("word-row").hidden) message.word = $("word").value;
+    const signed = await face("unlock|" + S.ask);
     S.unlocking = true;
-    if (!await send(message)) throw new Error("The line to the Mac is closed. Try again in a moment.");
-    $("pin").value = $("word").value = "";
+    if (!await send({ type: "unlock", face: signed })) throw new Error("The line to the Mac is closed. Try again in a moment.");
     note.textContent = "Asking your Mac";
   } catch (e) { note.textContent = e.name === "NotAllowedError" ? "Face ID was cancelled. Try again." : String(e.message || e); }
   $("unlock-go").disabled = false;
 }
 
-function approve(request) {
-  S.pending = request;
-  $("sheet-title").textContent = request.title; $("sheet-detail").textContent = request.detail; $("sheet-pin").value = ""; $("sheet-note").textContent = ""; $("sheet").hidden = false;
-}
-async function approveNow() {
-  const request = S.pending, pin = $("sheet-pin").value, note = $("sheet-note");
-  if (!request) return;
-  if (!/^\d{4}$/.test(pin)) { note.textContent = "The PIN is 4 digits."; return; }
+// A yes to a request: the passkey signs that very request, with the owner's face, and the Mac checks the signature.
+async function approve(request, button) {
+  const note = $("main-note");
+  button.disabled = true; note.textContent = "";
   try {
     const signed = await face(`approve|${request.id}|${request.kind}|${request.title}|${request.ask}`);
-    // The sheet stays until the Mac has said what it made of the answer.
-    if (!await send({ type: "answer", id: request.id, yes: true, pin, face: signed })) throw new Error("The line to the Mac is closed. Try again in a moment.");
+    if (!await send({ type: "answer", id: request.id, yes: true, face: signed })) throw new Error("The line to the Mac is closed. Try again in a moment.");
     note.textContent = "Asking your Mac";
-  } catch (e) { note.textContent = e.name === "NotAllowedError" ? "Face ID was cancelled. Try again." : String(e.message || e); }
+  } catch (e) { note.textContent = e.name === "NotAllowedError" ? "Face ID was cancelled. Try again." : String(e.message || e); button.disabled = false; }
 }
 
 function draw() {
@@ -227,7 +223,7 @@ function draw() {
     const title = document.createElement("b"); title.textContent = request.title;
     const detail = document.createElement("p"); detail.textContent = request.detail;
     const row = document.createElement("div"), yes = document.createElement("button"), no = document.createElement("button");
-    yes.className = "main"; yes.textContent = "Approve"; yes.onclick = () => approve(request);
+    yes.className = "main"; yes.textContent = "Approve with Face ID"; yes.onclick = () => approve(request, yes);
     no.className = "quiet"; no.textContent = "Deny"; no.onclick = () => send({ type: "answer", id: request.id, yes: false });
     row.append(yes, no); card.append(title, detail, row); box.append(card);
   }
@@ -240,24 +236,22 @@ async function heard(payload) {
   if (said.type === "locked") { show("locked-out"); return; }
   if (said.type === "refused") {
     if (said.ask) S.ask = said.ask;
-    const why = { pin: "Wrong PIN.", word: "Wrong password.", face: "Face ID did not pass.", session: "Swing is locked. Unlock it first.", off: "Commands from the phone are switched off on the Mac.", setup: "The Mac did not accept the setup. Check the PIN and password.", passkey: "The Mac did not accept the passkey." }[said.why] || "Refused.";
+    const why = { pin: "The Swing on your Mac is older than this page. Update Swing on the Mac.", word: "The Swing on your Mac is older than this page. Update Swing on the Mac.", face: "The passkey's signature did not pass.", session: "Swing is locked. Unlock it first.", off: "Commands from the phone are switched off on the Mac.", setup: "The Mac did not accept the setup. Check the PIN and password.", passkey: "The Mac did not accept the passkey." }[said.why] || "Refused.";
     const text = why + (said.left !== undefined ? " " + said.left + " tries left." : "");
     if (said.why === "pin" || said.why === "word" || said.why === "face") S.unlocking = false;
-    for (const id of ["lock-note", "sheet-note", "setup-note", "main-note"]) $(id).textContent = text;
-    $("sheet-pin").value = "";
+    for (const id of ["lock-note", "setup-note", "main-note"]) $(id).textContent = text;
     $("setup-go").disabled = false;
     return;
   }
-  if (said.type === "frame") { const img = $("screen"); img.src = "data:image/jpeg;base64," + said.jpeg; img.classList.add("on"); return; }
-  if (said.type === "done") { if (S.pending && S.pending.id === said.id) { $("sheet").hidden = true; S.pending = null; } send({ type: "hello" }); return; }
+  if (said.type === "frame") { view.frame(said); return; }
+  if (said.type === "done") { $("main-note").textContent = ""; send({ type: "hello" }); return; }
   if (said.type === "state") {
     S.state = said; if (said.ask) S.ask = said.ask;
-    $("word-row").hidden = !said.word;
     if (!said.ready) { if (S.view !== "setup") show("setup"); return; }
     if (said.open && S.locked && S.unlocking) { S.locked = false; S.unlocking = false; }
     if (said.open && S.locked) { send({ type: "lock" }); said.open = false; S.state = {}; }
     if (said.open) {
-      if (S.view !== "main") { show("main"); watch(); bell(); }
+      if (S.view !== "main") { show("main"); view.reset(); watch(true); bell(); }
       draw();
     } else {
       if (S.view !== "lock") show("lock");
@@ -271,8 +265,94 @@ function connect() {
   S.wire = new Wire([S.topic + "/down"], (_, payload) => heard(payload), up => { S.online = up; draw(); if (up) send({ type: "hello" }); });
 }
 
-// The Mac's screen, while the app is open and unlocked.
-function watch() { if (S.view === "main" && document.visibilityState === "visible") send({ type: "screen", on: true }); }
+// The Mac's screen, while the app is open and unlocked. `part` is the piece the phone is zoomed into, which the Mac then
+// sends at full sharpness.
+function watch(fresh) {
+  if (S.view !== "main" || document.visibilityState !== "visible") return;
+  const message = { type: "screen", on: true };
+  if (fresh) message.fresh = true;
+  const part = view.part(); if (part) message.part = part;
+  send(message);
+}
+
+// The picture of the Mac's screen: it can be pinched, dragged and double-tapped, so that small text can be read on a phone
+// held either way. The whole screen arrives at a moderate size; the piece being looked at arrives sharp and is laid over it.
+const view = {
+  box: $("screen-box"), canvas: $("canvas"), whole: $("screen"), sharp: $("part"),
+  aspect: 1470 / 956, z: 1, x: 0, y: 0, touches: new Map(), asked: 0,
+  size() { const bw = this.box.clientWidth, bh = this.box.clientHeight, cw = Math.min(bw, bh * this.aspect); return { bw, bh, cw, ch: cw / this.aspect }; },
+  fit() { this.wide = false; this.z = 1; this.x = this.y = 0; this.sharp.classList.remove("on"); this.lay(); },
+  // How the screen is first shown. Held upright, a whole Mac screen is far too small to read, so it starts at a readable
+  // size at the top left and is dragged around; held sideways it starts whole.
+  reset() { const { bw, bh, cw } = this.size(); this.fit(); this.upright = bh > bw * 0.8; this.wide = !this.upright; this.z = this.upright ? this.readable() : Math.max(1, bw / cw); this.x = this.y = 0; this.lay(); },
+  // The most the picture may be moved: never so far that the box shows empty space where there is picture left.
+  lay() {
+    const { bw, bh, cw, ch } = this.size();
+    // Held sideways and not yet touched, the picture keeps filling the width whatever else on the page takes room.
+    if (this.wide) this.z = bw / cw;
+    this.z = Math.min(Math.max(this.z, 1), 8);
+    const w = cw * this.z, h = ch * this.z;
+    this.x = w <= bw ? (bw - w) / 2 : Math.min(0, Math.max(bw - w, this.x));
+    this.y = h <= bh ? (bh - h) / 2 : Math.min(0, Math.max(bh - h, this.y));
+    this.canvas.style.width = cw + "px"; this.canvas.style.height = ch + "px";
+    this.canvas.style.transform = `translate(${this.x}px,${this.y}px) scale(${this.z})`;
+  },
+  zoomAt(px, py, z) {
+    this.wide = false;
+    const before = this.z; z = Math.min(Math.max(z, 1), 8);
+    this.x = px - (px - this.x) * z / before; this.y = py - (py - this.y) * z / before; this.z = z;
+    this.lay(); this.changed();
+  },
+  // A size at which ordinary text on the Mac can be read: one point of the Mac's screen about 0.8 of a point here.
+  readable() { const { cw } = this.size(); return Math.max(1.6, Math.min(8, 1470 * 0.8 / cw)); },
+  part() {
+    if (this.z < 1.25) return null;
+    const { bw, bh, cw, ch } = this.size(), w = cw * this.z, h = ch * this.z;
+    const x = Math.max(0, -this.x / w), y = Math.max(0, -this.y / h);
+    return [x, y, Math.min(1 - x, bw / w), Math.min(1 - y, bh / h)].map(n => Math.round(n * 10000) / 10000);
+  },
+  changed() { clearTimeout(this.asked); this.asked = setTimeout(() => { if (!this.part()) this.sharp.classList.remove("on"); watch(); }, 250); },
+  frame(said) {
+    const img = said.part ? this.sharp : this.whole;
+    img.onload = () => {
+      if (said.part) { const [x, y, w, h] = said.part; Object.assign(img.style, { left: x * 100 + "%", top: y * 100 + "%", width: w * 100 + "%", height: h * 100 + "%" }); if (this.part()) img.classList.add("on"); }
+      else { this.aspect = img.naturalWidth / img.naturalHeight; img.classList.add("on"); this.box.classList.add("on"); this.lay(); }
+    };
+    img.src = "data:image/jpeg;base64," + said.jpeg;
+  },
+  clear() { for (const img of [this.whole, this.sharp]) { img.classList.remove("on"); img.removeAttribute("src"); } this.box.classList.remove("on"); },
+  start() {
+    const at = e => { const r = this.box.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    let lastTap = 0, moved = false, pinch = null;
+    this.box.addEventListener("pointerdown", e => { if (e.target.closest("button")) return; this.box.setPointerCapture(e.pointerId); this.touches.set(e.pointerId, at(e)); moved = false;
+      if (this.touches.size === 2) { const [a, b] = [...this.touches.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: this.z }; } });
+    this.box.addEventListener("pointermove", e => {
+      const was = this.touches.get(e.pointerId); if (!was) return;
+      const now = at(e); this.touches.set(e.pointerId, now);
+      if (this.touches.size === 1) { if (Math.abs(now.x - was.x) + Math.abs(now.y - was.y) > 1) moved = true; this.x += now.x - was.x; this.y += now.y - was.y; this.lay(); this.changed(); }
+      else if (this.touches.size === 2 && pinch) { const [a, b] = [...this.touches.values()]; moved = true; this.zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d); }
+    });
+    const up = e => {
+      if (!this.touches.has(e.pointerId)) return;
+      const p = this.touches.get(e.pointerId); this.touches.delete(e.pointerId); pinch = null;
+      if (!moved && this.touches.size === 0) { const now = Date.now(); if (now - lastTap < 320) { this.zoomAt(p.x, p.y, this.z > 1.2 ? 1 : this.readable()); lastTap = 0; } else lastTap = now; }
+    };
+    this.box.addEventListener("pointerup", up); this.box.addEventListener("pointercancel", up);
+    $("fit").onclick = () => { this.fit(); this.changed(); };
+    $("zoom").onclick = () => { const { bw, bh } = this.size(); this.zoomAt(bw / 2, bh / 2, this.z > 1.2 ? Math.min(8, this.z * 1.6) : this.readable()); };
+    // Turning the phone starts the picture afresh for the new shape; the keyboard coming or going only lays it out again.
+    new ResizeObserver(() => { const { bw, bh } = this.size(); if ((window.innerWidth > window.innerHeight) === this.upright && !document.body.classList.contains("keys")) this.reset(); else this.lay(); this.changed(); }).observe(this.box);
+  }
+};
+
+// The page is kept exactly as tall as what the phone shows, so that with the keyboard up the Mac's screen and the prompt
+// bar both stay in sight and nothing slides under the keys.
+function fitPage() {
+  const vv = window.visualViewport, tall = vv ? vv.height : window.innerHeight, top = vv ? vv.offsetTop : 0;
+  document.documentElement.style.setProperty("--tall", tall + "px"); document.documentElement.style.setProperty("--top", top + "px");
+  document.body.classList.toggle("keys", window.innerHeight - tall > 120);
+  if (S.view === "main") window.scrollTo(0, 0);
+}
 
 // Notifications: the Mac sends them itself, sealed for this phone, when it needs an approval.
 async function bell(asked) {
@@ -302,16 +382,18 @@ async function start() {
 $("pair-go").onclick = pair;
 $("setup-go").onclick = setup;
 $("unlock-go").onclick = unlock;
-$("send").onclick = async () => { const text = $("say").value.trim(); if (text && await send({ type: "command", text })) $("say").value = ""; };
+$("send").onclick = async () => { const text = $("say").value.trim(); if (text && await send({ type: "command", text })) { $("say").value = ""; $("say").blur(); } };
+$("say").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("send").click(); } });
+view.start();
+if (window.visualViewport) { visualViewport.addEventListener("resize", fitPage); visualViewport.addEventListener("scroll", fitPage); }
+window.addEventListener("resize", fitPage);
 $("stop").onclick = () => send({ type: "stop" });
 $("lock-now").onclick = () => { lock(); send({ type: "hello" }); };
 $("bell").onclick = () => bell(true);
-$("sheet-yes").onclick = approveNow;
-$("sheet-no").onclick = () => { $("sheet").hidden = true; S.pending = null; };
 $("repair").onclick = async () => { await store.clear(); if (S.wire) S.wire.close(); S.key = S.topic = null; show("pair"); };
 setInterval(() => { if (S.wire && document.visibilityState === "visible") { send({ type: "hello" }); watch(); } }, 9000);
-// Leaving the app locks it: coming back needs the face and the PIN again.
-function lock() { S.locked = true; S.unlocking = false; if (!S.key || !S.topic) return; send({ type: "lock" }); if (S.view !== "main") return; S.state = {}; S.pending = null; $("sheet").hidden = true; $("screen").classList.remove("on"); $("screen").removeAttribute("src"); $("asks").textContent = ""; $("reply").textContent = ""; $("heard").textContent = ""; show("lock"); }
+// Leaving the app locks it: coming back needs the face again.
+function lock() { S.locked = true; S.unlocking = false; if (!S.key || !S.topic) return; send({ type: "lock" }); if (S.view !== "main") return; S.state = {}; S.pending = null; view.clear(); $("asks").textContent = ""; $("reply").textContent = ""; $("heard").textContent = ""; show("lock"); }
 document.addEventListener("visibilitychange", () => {
   if (!S.wire) return;
   if (document.visibilityState === "hidden") { S.hiddenAt = Date.now(); if (!S.faceBusy) lock(); }

@@ -20,28 +20,64 @@ button.quiet { background: var(--panel); color: var(--ink); border:1px solid var
 button:disabled { opacity:.5; }
 .note { min-height: 20px; font-size: 13.5px; color:#ffb36b; text-align:center; }
 .number { font: 700 40px/1 ui-monospace, Menlo, monospace; letter-spacing:.12em; text-align:center; color: var(--accent); padding: 12px 0; }
-header { display:flex; align-items:center; gap:10px; }
-header img { width:30px; height:30px; border-radius:8px; }
-header b { font-size:18px; flex:1; }
-header button { padding:8px 14px; border-radius:12px; font-size:14px; }
-.dot { width:10px; height:10px; border-radius:50%; background:#666; }
+/* The main view fills exactly what the phone shows, also when the keyboard is up: the script keeps --top and --tall equal
+   to the visible part of the page. The Mac's screen takes all the room that is left; the prompt bar is solid and stays put. */
+body.main { overflow:hidden; position:fixed; inset:0; padding:0; }
+body.main main { max-width:none; padding:0; }
+#v-main { position:fixed; left:0; right:0; top:var(--top, 0px); height:var(--tall, 100%); gap:0; background:var(--bg);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+header { display:flex; align-items:center; gap:10px; padding:8px 14px; flex:none; }
+header img { width:26px; height:26px; border-radius:7px; }
+header b { font-size:17px; }
+.dot { width:9px; height:9px; border-radius:50%; background:#666; flex:none; }
 .dot.on { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
-#screen-box { background:#000; border:1px solid var(--line); border-radius:16px; overflow:hidden; aspect-ratio: 1470 / 956; display:flex; align-items:center; justify-content:center; position:relative; }
-#screen { width:100%; height:100%; object-fit:contain; display:none; }
-#screen.on { display:block; }
-#screen-note { position:absolute; font-size:13px; }
-#screen.on + #screen-note { display:none; }
-.phase { color: var(--ink); font-weight:600; }
-.heard { font-size:14px; }
-.reply { color: var(--ink); white-space: pre-wrap; background: var(--panel); border-radius:14px; padding:12px 14px; }
-.reply:empty, .heard:empty { display:none; }
-footer { display:grid; grid-template-columns: 1fr auto; gap:10px; margin-top:4px; }
-footer textarea { grid-column: 1 / 3; min-height: 54px; resize:none; }
-footer #send { grid-column: 1; }
-.ask { background: var(--panel); border:1px solid var(--accent); border-radius:16px; padding:14px; display:flex; flex-direction:column; gap:8px; }
-.ask b { font-size:16px; }
+.phase { color: var(--soft); font-size:13.5px; font-weight:500; flex:1; text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#screen-box { flex:1 1 0; min-height:70px; background:#000; overflow:hidden; position:relative; touch-action:none; user-select:none; -webkit-user-select:none; }
+#canvas { position:absolute; left:0; top:0; transform-origin:0 0; will-change:transform; }
+#canvas img { position:absolute; display:none; -webkit-user-drag:none; pointer-events:none; }
+#screen { left:0; top:0; width:100%; height:100%; }
+#screen.on, #part.on { display:block; }
+#screen-note { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:13px; }
+#screen-box.on #screen-note { display:none; }
+#screen-tools { position:absolute; right:8px; bottom:8px; display:flex; gap:6px; }
+.chip { padding:7px 12px; border-radius:999px; font-size:13px; font-weight:600; color:#fff; background:rgba(20,20,24,.82); border:1px solid rgba(255,255,255,.22); }
+#asks { display:flex; flex-direction:column; gap:8px; flex:none; padding:0 12px; }
+#asks:not(:empty) { padding:10px 12px 0; }
+.ask { background: var(--panel); border:1px solid var(--accent); border-radius:16px; padding:12px; display:flex; flex-direction:column; gap:8px; }
+.ask b { font-size:16px; overflow-wrap:anywhere; }
+.ask p { overflow-wrap:anywhere; }
+#asks { max-height:45%; overflow:auto; }
 .ask div { display:flex; gap:10px; }
 .ask button { flex:1; padding:11px; }
-#asks { display:flex; flex-direction:column; gap:10px; }
-#sheet { position:fixed; inset:0; background:rgba(0,0,0,.6); display:flex; align-items:flex-end; z-index:5; }
-#sheet .card { background: var(--bg); border-top:1px solid var(--line); border-radius:22px 22px 0 0; width:100%; padding: 22px 18px calc(22px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:12px; }
+.heard { font-size:13px; padding:8px 14px 0; flex:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.reply { color: var(--ink); white-space:pre-wrap; background: var(--panel); border-radius:12px; padding:9px 12px; margin:8px 12px 0; font-size:14.5px; max-height:5.6em; overflow:auto; flex:none; }
+.reply:empty, .heard:empty { display:none; }
+#bell-row { padding:8px 12px 0; flex:none; }
+#bell-row button { width:100%; padding:10px; font-size:14px; }
+#v-main .note { min-height:0; padding:0 12px; }
+#v-main .note:not(:empty) { padding:6px 12px 0; }
+/* The prompt bar: a solid panel of its own, never see-through, with the keyboard right under it when that is up. */
+#bar { flex:none; display:grid; grid-template-columns: 1fr auto auto auto; gap:8px; align-items:end; margin-top:8px; padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+  background:#17171c; border-top:1px solid var(--line); box-shadow:0 -8px 24px rgba(0,0,0,.5); }
+body.keys #bar { padding-bottom:10px; }
+#bar textarea { grid-column: 1 / 5; min-height:46px; max-height:110px; resize:none; background:#24242b; border-color:#3a3a44; font-size:16px; }
+#bar button { padding:11px 14px; font-size:15px; }
+#bar #send { grid-column: 1; }
+@media (orientation: landscape) and (max-height: 520px) {
+  header, .heard, .reply, #bell-row { display:none !important; }
+  #asks:not(:empty) { padding:6px 10px 0; }
+  .ask { flex-direction:row; align-items:center; padding:7px 10px; gap:10px; border-radius:12px; }
+  .ask b { flex:1; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ask { flex-wrap:wrap; }
+  .ask b { white-space:normal; }
+  /* What the yes is for (which site, which account) is always shown, also sideways. */
+  .ask p { display:block; order:3; flex:1 0 100%; font-size:13px; line-height:1.3; }
+  #asks { max-height:50%; overflow:auto; }
+  .ask div { flex:none; gap:8px; }
+  .ask button { flex:none; padding:8px 12px; font-size:14px; }
+  #bar { grid-template-columns: 1fr auto auto auto; margin-top:0; padding:6px 10px calc(6px + env(safe-area-inset-bottom)); }
+  body.keys #bar { padding-bottom:6px; }
+  #bar textarea { grid-column: 1; min-height:40px; max-height:40px; padding:8px 12px; }
+  #bar #send { grid-column: auto; }
+  #bar button { padding:9px 12px; }
+}

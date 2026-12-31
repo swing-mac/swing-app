@@ -43,10 +43,7 @@
   <section id="v-setup" hidden>
     <img class="logo" src="icon-180.png" alt="">
     <h1>Lock Swing</h1>
-    <p>Swing opens only for you: your face, a PIN, and once a day your password.</p>
-    <label>PIN, 4 digits<input id="set-pin" class="big" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••"></label>
-    <label>Password, 6 or more characters<input id="set-word" type="password" autocomplete="new-password" placeholder="Password"></label>
-    <label>Password again<input id="set-word2" type="password" autocomplete="new-password" placeholder="Password again"></label>
+    <p>Swing opens only for you. Your phone makes a passkey for it, kept in the phone and opened by your face. There is no PIN and no password to remember.</p>
     <button id="setup-go" class="main">Set up with Face ID</button>
     <p id="setup-note" class="note"></p>
   </section>
@@ -54,26 +51,28 @@
   <section id="v-lock" hidden>
     <img class="logo" src="icon-180.png" alt="">
     <h1>Swing is locked</h1>
-    <label>PIN<input id="pin" class="big" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••"></label>
-    <label id="word-row" hidden>Password (asked once a day)<input id="word" type="password" autocomplete="current-password" placeholder="Password"></label>
     <button id="unlock-go" class="main">Unlock with Face ID</button>
     <p id="lock-note" class="note"></p>
   </section>
 
   <section id="v-main" hidden>
-    <header><img src="icon-180.png" alt=""><b>Swing</b><span id="line" class="dot"></span><button id="lock-now" class="quiet">Lock</button></header>
-    <div id="screen-box"><img id="screen" alt="Your Mac's screen"><p id="screen-note">Waiting for the Mac's screen</p></div>
+    <header><img src="icon-180.png" alt=""><b>Swing</b><span id="line" class="dot"></span><span id="phase" class="phase">Ready</span></header>
+    <div id="screen-box">
+      <div id="canvas"><img id="screen" alt="Your Mac's screen" draggable="false"><img id="part" alt="" draggable="false"></div>
+      <p id="screen-note">Waiting for the Mac's screen</p>
+      <div id="screen-tools"><button id="fit" class="chip">Fit</button><button id="zoom" class="chip">Zoom</button></div>
+    </div>
     <div id="asks"></div>
-    <p id="phase" class="phase">Ready</p>
     <p id="heard" class="heard"></p>
     <p id="reply" class="reply"></p>
     <div id="bell-row" hidden><button id="bell" class="quiet">Allow notifications for approvals</button></div>
-    <footer>
-      <textarea id="say" rows="1" placeholder="Tell your Mac what to do" autocapitalize="sentences"></textarea>
+    <p id="main-note" class="note"></p>
+    <footer id="bar">
+      <textarea id="say" rows="1" placeholder="Tell your Mac what to do" autocapitalize="sentences" enterkeyhint="send"></textarea>
       <button id="send" class="main">Send</button>
       <button id="stop" class="quiet">Stop</button>
+      <button id="lock-now" class="quiet">Lock</button>
     </footer>
-    <p id="main-note" class="note"></p>
   </section>
 
   <section id="v-locked-out" hidden>
@@ -83,16 +82,6 @@
     <button id="repair" class="main">Pair again</button>
   </section>
 
-  <div id="sheet" hidden>
-    <div class="card">
-      <h2 id="sheet-title"></h2>
-      <p id="sheet-detail"></p>
-      <label>PIN<input id="sheet-pin" class="big" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••"></label>
-      <button id="sheet-yes" class="main">Approve with Face ID</button>
-      <button id="sheet-no" class="quiet">Cancel</button>
-      <p id="sheet-note" class="note"></p>
-    </div>
-  </div>
 </main>
 <script src="app.js"></script>
 </body>
