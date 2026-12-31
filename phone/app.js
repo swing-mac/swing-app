@@ -95,13 +95,14 @@ const standalone = () => window.navigator.standalone === true || matchMedia("(di
 // the check it asked for itself; but if its owner really has left by the time the check ends, it locks then.
 async function withFace(work) {
   S.faceBusy = true;
-  try { return await work(); }
+  let passed = false;
+  try { const got = await work(); passed = true; return got; }
   finally {
     S.faceBusy = false;
-    // Gone for more than a blink while the check was up, or still gone: the app locks, a moment later, so that the answer
-    // its owner has just given with their face still goes out first.
-    await new Promise(done => setTimeout(done, 400));
-    if (document.visibilityState === "hidden" || S.awayLong) { S.awayLong = false; setTimeout(lock, 1500); }
+    // A check that passed means its owner is here, however long it took (typing the phone's passcode can take a while).
+    // A check that did not pass while the app was away for more than a blink, or an app that is still away, locks.
+    const away = S.awayLong; S.awayLong = false;
+    setTimeout(() => { if (document.visibilityState === "hidden" || (away && !passed)) lock(); }, 400);
   }
 }
 async function face(words) {
@@ -115,7 +116,9 @@ async function pair() {
   const code = $("code").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (code.length !== 10) { $("pair-note").textContent = "The code has 10 letters and digits."; return; }
   $("pair-go").disabled = true; $("pair-note").textContent = "Looking for your Mac";
-  const mine = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"]);
+  // Pressing Pair again for the same code keeps the same key, so the Mac sees one phone trying twice, not two phones.
+  if (!S.pairKey || S.pairCode !== code) { S.pairKey = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"]); S.pairCode = code; }
+  const mine = S.pairKey;
   const myPub = new Uint8Array(await crypto.subtle.exportKey("raw", mine.publicKey));
   // The meeting place is made from the code slowly, so that whoever watches the relay cannot work the code out in time.
   const slow = await crypto.subtle.importKey("raw", enc.encode(code), "PBKDF2", false, ["deriveBits"]);
@@ -138,6 +141,8 @@ async function pair() {
       const number = (((digest[0] << 24) | (digest[1] << 16) | (digest[2] << 8) | digest[3]) >>> 0) % 1000000;
       const shown = String(number).padStart(6, "0");
       $("number").textContent = shown.slice(0, 3) + " " + shown.slice(3); $("pair-number").hidden = false; $("pair-note").textContent = "Waiting for you to confirm on the Mac";
+      // The key is said again every two seconds until the Mac has it; the Mac takes no notice of repeats.
+      const showing = setInterval(() => { if (wire.closed) { clearInterval(showing); return; } wire.publish(topic + "/up", enc.encode(JSON.stringify({ v: 2, pub: b64(myPub) }))); }, 2000);
       wire.publish(topic + "/up", enc.encode(JSON.stringify({ v: 2, pub: b64(myPub) })));
       return;
     }
@@ -151,7 +156,7 @@ async function pair() {
   // The Mac may still be on its way to the relay, so the phone says hello until it is answered.
   const began = Date.now();
   const calling = setInterval(() => { if (key || wire.closed) { clearInterval(calling); return; }
-    if (Date.now() - began > 75000) { clearInterval(calling); wire.close(); $("pair-go").disabled = false; $("pair-note").textContent = "Your Mac did not answer. Check the code, and that the Mac still shows it, then press Pair again."; return; } wire.publish(topic + "/up", enc.encode(JSON.stringify({ v: 2, promise }))); }, 2000);
+    if (Date.now() - began > 75000) { clearInterval(calling); wire.close(); $("pair-go").disabled = false; $("pair-note").textContent = "Your Mac did not answer. On the Mac, press Cancel and Pair a phone to get a new code, then type the new code here."; return; } wire.publish(topic + "/up", enc.encode(JSON.stringify({ v: 2, promise }))); }, 2000);
 }
 
 // Setting the lock: a passkey that only this phone holds, a PIN and a password. The Mac keeps what it needs to check them.
