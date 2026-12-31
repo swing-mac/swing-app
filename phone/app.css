@@ -18,6 +18,8 @@ button { font: inherit; font-weight:600; border:0; border-radius:14px; padding:1
 button.main { background: linear-gradient(135deg, #ff6a4d, #ff5c9e 60%, #a86bfa); color:#fff; }
 button.quiet { background: var(--panel); color: var(--ink); border:1px solid var(--line); }
 button:disabled { opacity:.5; }
+button.link { background:none; color:var(--soft); font-weight:500; font-size:14px; text-decoration:underline; padding:10px; margin-top:18px; }
+button.link.sure { color:#ffb36b; }
 .note { min-height: 20px; font-size: 13.5px; color:#ffb36b; text-align:center; }
 .number { font: 700 40px/1 ui-monospace, Menlo, monospace; letter-spacing:.12em; text-align:center; color: var(--accent); padding: 12px 0; }
 /* The main view fills exactly what the phone shows, also when the keyboard is up: the script keeps --top and --tall equal
@@ -65,6 +67,8 @@ body.keys #bar { padding-bottom:10px; }
 #bar #send { grid-column: 1; }
 @media (orientation: landscape) and (max-height: 520px) {
   header, .heard, .reply, #bell-row { display:none !important; }
+  /* With the keyboard up there is very little height sideways: the screen gives way first, so the prompt bar stays in sight. */
+  #screen-box { min-height:20px; }
   #asks:not(:empty) { padding:6px 10px 0; }
   .ask { flex-direction:row; align-items:center; padding:7px 10px; gap:10px; border-radius:12px; }
   .ask b { flex:1; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }

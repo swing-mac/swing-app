@@ -390,6 +390,18 @@ window.addEventListener("resize", fitPage);
 $("stop").onclick = () => send({ type: "stop" });
 $("lock-now").onclick = () => { lock(); send({ type: "hello" }); };
 $("bell").onclick = () => bell(true);
+// For when the pairing was removed on the Mac: the phone forgets it too and pairs afresh. Two taps, so that it does not
+// happen by accident; nothing on the Mac is touched.
+$("forget").onclick = async () => {
+  const button = $("forget");
+  if (!button.classList.contains("sure")) {
+    button.classList.add("sure"); button.textContent = "Tap again to forget this pairing";
+    setTimeout(() => { button.classList.remove("sure"); button.textContent = "Pair with the Mac again"; }, 4000);
+    return;
+  }
+  button.classList.remove("sure"); button.textContent = "Pair with the Mac again";
+  await store.clear(); if (S.wire) S.wire.close(); S.wire = null; S.key = S.topic = null; S.ask = null; S.pairKey = null; $("pair-go").disabled = false; $("pair-note").textContent = ""; $("pair-number").hidden = true; $("code").value = ""; show("pair");
+};
 $("repair").onclick = async () => { await store.clear(); if (S.wire) S.wire.close(); S.key = S.topic = null; show("pair"); };
 setInterval(() => { if (S.wire && document.visibilityState === "visible") { send({ type: "hello" }); watch(); } }, 9000);
 // Leaving the app locks it: coming back needs the face again.
