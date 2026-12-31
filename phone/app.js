@@ -59,7 +59,9 @@ class Wire {
   }
 }
 
-const S = { key: null, topic: null, wire: null, ask: null, open: false, count: 0, last: 0, state: {}, pending: null, online: false };
+// `locked` is the page's own lock: set when the app starts or leaves the front, and lifted only by an unlock made here and
+// now. Whatever the Mac says about an open session, a locked page shows nothing and asks the Mac to close it.
+const S = { key: null, topic: null, wire: null, ask: null, open: false, count: 0, last: 0, state: {}, pending: null, online: false, locked: true, unlocking: false, faceBusy: false };
 
 async function seal(message) {
   S.count = Math.max(S.count + 1, Date.now()); message.n = S.count;
@@ -87,9 +89,20 @@ function show(view) { for (const s of document.querySelectorAll("main > section"
 const standalone = () => window.navigator.standalone === true || matchMedia("(display-mode: standalone)").matches || location.hostname === "localhost";
 
 // The owner's face: the passkey signs these exact words, and the phone checks face or passcode before it does.
+// The Face ID sheet can make the phone report the app as hidden for a moment. That must not lock the app in the middle of
+// the check it asked for itself; but if its owner really has left by the time the check ends, it locks then.
+async function withFace(work) {
+  S.faceBusy = true;
+  try { return await work(); }
+  finally {
+    S.faceBusy = false;
+    await new Promise(done => setTimeout(done, 400));
+    if (document.visibilityState === "hidden") lock();
+  }
+}
 async function face(words) {
   const id = await store.get("passkeyID");
-  const got = await navigator.credentials.get({ publicKey: { challenge: await sha(enc.encode(words)), rpId: location.hostname, allowCredentials: [{ type: "public-key", id: unweb(id) }], userVerification: "required", timeout: 60000 } });
+  const got = await withFace(async () => navigator.credentials.get({ publicKey: { challenge: await sha(enc.encode(words)), rpId: location.hostname, allowCredentials: [{ type: "public-key", id: unweb(id) }], userVerification: "required", timeout: 60000 } }));
   return { auth: web(got.response.authenticatorData), client: web(got.response.clientDataJSON), sig: web(got.response.signature) };
 }
 
@@ -143,14 +156,15 @@ async function setup() {
   if (word !== $("set-word2").value) { note.textContent = "The two passwords differ."; return; }
   $("setup-go").disabled = true; note.textContent = "";
   try {
-    const made = await navigator.credentials.create({ publicKey: {
+    const made = await withFace(() => navigator.credentials.create({ publicKey: {
       challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { name: "Swing", id: location.hostname },
       user: { id: crypto.getRandomValues(new Uint8Array(16)), name: "Swing owner", displayName: "Swing owner" },
       pubKeyCredParams: [{ type: "public-key", alg: -7 }],
-      authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "preferred" }, timeout: 120000 } });
+      authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "preferred" }, timeout: 120000 } }));
     const publicKey = made.response.getPublicKey();
     if (!publicKey || made.response.getPublicKeyAlgorithm() !== -7) throw new Error("This phone gave no usable passkey.");
     await store.set("passkeyID", web(made.rawId));
+    S.unlocking = true;
     if (!await send({ type: "setup", passkey: web(publicKey), passkeyID: web(made.rawId), pin, word })) throw new Error("The line to the Mac is closed. Try again in a moment.");
     $("set-pin").value = $("set-word").value = $("set-word2").value = "";
     note.textContent = "Waiting for the Mac";
@@ -165,6 +179,7 @@ async function unlock() {
   try {
     const message = { type: "unlock", pin, face: await face("unlock|" + S.ask) };
     if (!$("word-row").hidden) message.word = $("word").value;
+    S.unlocking = true;
     if (!await send(message)) throw new Error("The line to the Mac is closed. Try again in a moment.");
     $("pin").value = $("word").value = "";
     note.textContent = "Asking your Mac";
@@ -216,6 +231,7 @@ async function heard(payload) {
     if (said.ask) S.ask = said.ask;
     const why = { pin: "Wrong PIN.", word: "Wrong password.", face: "Face ID did not pass.", session: "Swing is locked. Unlock it first.", off: "Commands from the phone are switched off on the Mac.", setup: "The Mac did not accept the setup. Check the PIN and password.", passkey: "The Mac did not accept the passkey." }[said.why] || "Refused.";
     const text = why + (said.left !== undefined ? " " + said.left + " tries left." : "");
+    if (said.why === "pin" || said.why === "word" || said.why === "face") S.unlocking = false;
     for (const id of ["lock-note", "sheet-note", "setup-note", "main-note"]) $(id).textContent = text;
     $("sheet-pin").value = "";
     $("setup-go").disabled = false;
@@ -227,6 +243,8 @@ async function heard(payload) {
     S.state = said; if (said.ask) S.ask = said.ask;
     $("word-row").hidden = !said.word;
     if (!said.ready) { if (S.view !== "setup") show("setup"); return; }
+    if (said.open && S.locked && S.unlocking) { S.locked = false; S.unlocking = false; }
+    if (said.open && S.locked) { send({ type: "lock" }); said.open = false; S.state = {}; }
     if (said.open) {
       if (S.view !== "main") { show("main"); watch(); bell(); }
       draw();
@@ -282,11 +300,11 @@ $("sheet-no").onclick = () => { $("sheet").hidden = true; S.pending = null; };
 $("repair").onclick = async () => { await store.clear(); if (S.wire) S.wire.close(); S.key = S.topic = null; show("pair"); };
 setInterval(() => { if (S.wire && document.visibilityState === "visible") { send({ type: "hello" }); watch(); } }, 9000);
 // Leaving the app locks it: coming back needs the face and the PIN again.
-function lock() { send({ type: "lock" }); S.state = {}; S.pending = null; $("sheet").hidden = true; $("screen").classList.remove("on"); $("screen").removeAttribute("src"); $("asks").textContent = ""; $("reply").textContent = ""; $("heard").textContent = ""; show("lock"); }
+function lock() { S.locked = true; S.unlocking = false; if (!S.key || !S.topic) return; send({ type: "lock" }); if (S.view !== "main") return; S.state = {}; S.pending = null; $("sheet").hidden = true; $("screen").classList.remove("on"); $("screen").removeAttribute("src"); $("asks").textContent = ""; $("reply").textContent = ""; $("heard").textContent = ""; show("lock"); }
 document.addEventListener("visibilitychange", () => {
   if (!S.wire) return;
-  if (document.visibilityState === "hidden") { if (S.view === "main") lock(); }
-  else send({ type: "hello" });
+  if (document.visibilityState === "hidden") { if (!S.faceBusy) lock(); }
+  else { if (S.locked) send({ type: "lock" }); send({ type: "hello" }); }
 });
 start();
 })();
