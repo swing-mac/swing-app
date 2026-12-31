@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Swing</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src wss://broker.emqx.io:8084; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Swing">
+<meta name="theme-color" content="#0d0d10">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main id="app">
+  <section id="v-install" hidden>
+    <img class="logo" src="icon-180.png" alt="">
+    <h1>Swing</h1>
+    <p>Put Swing on your Home Screen first. It needs that for notifications.</p>
+    <ol>
+      <li>Tap the <b>Share</b> button at the bottom of Safari.</li>
+      <li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+      <li>Open <b>Swing</b> from the Home Screen.</li>
+    </ol>
+  </section>
+
+  <section id="v-pair" hidden>
+    <img class="logo" src="icon-180.png" alt="">
+    <h1>Pair with your Mac</h1>
+    <p>On the Mac, open Swing, Settings, Phone, and press <b>Pair a phone</b>. Type the code it shows.</p>
+    <input id="code" class="big" inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="11" placeholder="XXXXX XXXXX" aria-label="Pairing code">
+    <button id="pair-go" class="main">Pair</button>
+    <div id="pair-number" hidden>
+      <p>Your Mac must show this same number. If it does, press <b>The numbers match</b> on the Mac.</p>
+      <div id="number" class="number"></div>
+    </div>
+    <p id="pair-note" class="note"></p>
+  </section>
+
+  <section id="v-setup" hidden>
+    <img class="logo" src="icon-180.png" alt="">
+    <h1>Lock Swing</h1>
+    <p>Swing opens only for you: your face, a PIN, and once a day your password.</p>
+    <label>PIN, 4 digits<input id="set-pin" class="big" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••"></label>
+    <label>Password, 6 or more characters<input id="set-word" type="password" autocomplete="new-password" placeholder="Password"></label>
+    <label>Password again<input id="set-word2" type="password" autocomplete="new-password" placeholder="Password again"></label>
+    <button id="setup-go" class="main">Set up with Face ID</button>
+    <p id="setup-note" class="note"></p>
+  </section>
+
+  <section id="v-lock" hidden>
+    <img class="logo" src="icon-180.png" alt="">
+    <h1>Swing is locked</h1>
+    <label>PIN<input id="pin" class="big" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••"></label>
+    <label id="word-row" hidden>Password (asked once a day)<input id="word" type="password" autocomplete="current-password" placeholder="Password"></label>
+    <button id="unlock-go" class="main">Unlock with Face ID</button>
+    <p id="lock-note" class="note"></p>
+  </section>
+
+  <section id="v-main" hidden>
+    <header><img src="icon-180.png" alt=""><b>Swing</b><span id="line" class="dot"></span><button id="lock-now" class="quiet">Lock</button></header>
+    <div id="screen-box"><img id="screen" alt="Your Mac's screen"><p id="screen-note">Waiting for the Mac's screen</p></div>
+    <div id="asks"></div>
+    <p id="phase" class="phase">Ready</p>
+    <p id="heard" class="heard"></p>
+    <p id="reply" class="reply"></p>
+    <div id="bell-row" hidden><button id="bell" class="quiet">Allow notifications for approvals</button></div>
+    <footer>
+      <textarea id="say" rows="1" placeholder="Tell your Mac what to do" autocapitalize="sentences"></textarea>
+      <button id="send" class="main">Send</button>
+      <button id="stop" class="quiet">Stop</button>
+    </footer>
+    <p id="main-note" class="note"></p>
+  </section>
+
+  <section id="v-locked-out" hidden>
+    <img class="logo" src="icon-180.png" alt="">
+    <h1>Locked out</h1>
+    <p>There were five wrong tries, so this phone can no longer reach your Mac. Pair it again at the Mac: Swing, Settings, Phone, <b>Pair again</b>.</p>
+    <button id="repair" class="main">Pair again</button>
+  </section>
+
+  <div id="sheet" hidden>
+    <div class="card">
+      <h2 id="sheet-title"></h2>
+      <p id="sheet-detail"></p>
+      <label>PIN<input id="sheet-pin" class="big" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••"></label>
+      <button id="sheet-yes" class="main">Approve with Face ID</button>
+      <button id="sheet-no" class="quiet">Cancel</button>
+      <p id="sheet-note" class="note"></p>
+    </div>
+  </div>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
