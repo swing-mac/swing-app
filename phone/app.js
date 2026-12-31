@@ -37,6 +37,8 @@ class Wire {
     socket.onopen = () => socket.send(Wire.packet(0x10, join(Wire.text("MQTT"), Uint8Array.from([4, 2, 0, 60]), Wire.text("swingp" + hex(crypto.getRandomValues(new Uint8Array(8)))))));
     socket.onmessage = event => { this.buffer = join(this.buffer, new Uint8Array(event.data)); this.parse(); };
     socket.onclose = () => { if (socket !== this.socket) return; this.up = false; this.onState(false); clearInterval(this.pings); if (!this.closed) setTimeout(() => this.open(), 3000); };
+    // A line that hangs without an answer is dropped and opened afresh.
+    setTimeout(() => { if (socket === this.socket && !this.up && !this.closed) { try { socket.close(); } catch (e) {} } }, 10000);
     clearInterval(this.pings);
     this.pings = setInterval(() => { if (socket.readyState === 1) socket.send(Uint8Array.from([0xC0, 0])); }, 25000);
   }
@@ -96,8 +98,10 @@ async function withFace(work) {
   try { return await work(); }
   finally {
     S.faceBusy = false;
+    // Gone for more than a blink while the check was up, or still gone: the app locks, a moment later, so that the answer
+    // its owner has just given with their face still goes out first.
     await new Promise(done => setTimeout(done, 400));
-    if (document.visibilityState === "hidden") lock();
+    if (document.visibilityState === "hidden" || S.awayLong) { S.awayLong = false; setTimeout(lock, 1500); }
   }
 }
 async function face(words) {
@@ -145,7 +149,9 @@ async function pair() {
     wire.close(); connect(); show("setup");
   }, () => {});
   // The Mac may still be on its way to the relay, so the phone says hello until it is answered.
-  const calling = setInterval(() => { if (key || wire.closed) { clearInterval(calling); return; } wire.publish(topic + "/up", enc.encode(JSON.stringify({ v: 2, promise }))); }, 2000);
+  const began = Date.now();
+  const calling = setInterval(() => { if (key || wire.closed) { clearInterval(calling); return; }
+    if (Date.now() - began > 75000) { clearInterval(calling); wire.close(); $("pair-go").disabled = false; $("pair-note").textContent = "Your Mac did not answer. Check the code, and that the Mac still shows it, then press Pair again."; return; } wire.publish(topic + "/up", enc.encode(JSON.stringify({ v: 2, promise }))); }, 2000);
 }
 
 // Setting the lock: a passkey that only this phone holds, a PIN and a password. The Mac keeps what it needs to check them.
@@ -303,8 +309,13 @@ setInterval(() => { if (S.wire && document.visibilityState === "visible") { send
 function lock() { S.locked = true; S.unlocking = false; if (!S.key || !S.topic) return; send({ type: "lock" }); if (S.view !== "main") return; S.state = {}; S.pending = null; $("sheet").hidden = true; $("screen").classList.remove("on"); $("screen").removeAttribute("src"); $("asks").textContent = ""; $("reply").textContent = ""; $("heard").textContent = ""; show("lock"); }
 document.addEventListener("visibilitychange", () => {
   if (!S.wire) return;
-  if (document.visibilityState === "hidden") { if (!S.faceBusy) lock(); }
-  else { if (S.locked) send({ type: "lock" }); send({ type: "hello" }); }
+  if (document.visibilityState === "hidden") { S.hiddenAt = Date.now(); if (!S.faceBusy) lock(); }
+  else {
+    // A Face ID sheet hides the app only for a moment. Longer than that, its owner was away, even if the phone froze the page.
+    if (S.hiddenAt && Date.now() - S.hiddenAt > 3000) { if (S.faceBusy) S.awayLong = true; else lock(); }
+    S.hiddenAt = 0;
+    if (S.locked) send({ type: "lock" }); send({ type: "hello" });
+  }
 });
 start();
 })();
