@@ -365,7 +365,12 @@ async function bell(asked) {
   try {
     const worker = await navigator.serviceWorker.ready;
     const vapid = await store.get("vapid");
-    const sub = await worker.pushManager.getSubscription() || await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unweb(vapid) });
+    // A subscription belongs to the key of the Mac it was made for. After pairing again the Mac has a new key, and an old
+    // subscription would take none of its notifications: it is given up and a new one made.
+    let sub = await worker.pushManager.getSubscription();
+    const madeFor = sub && sub.options && sub.options.applicationServerKey ? web(sub.options.applicationServerKey) : null;
+    if (sub && madeFor !== vapid) { try { await sub.unsubscribe(); } catch (e) {} sub = null; }
+    if (!sub) sub = await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unweb(vapid) });
     send({ type: "push", endpoint: sub.endpoint, p256dh: web(sub.getKey("p256dh")), auth: web(sub.getKey("auth")) });
   } catch (e) { $("main-note").textContent = "Notifications could not be switched on: " + (e.message || e); }
 }
